@@ -454,8 +454,8 @@ const enabledBy =
 
 // motion-dom types feature constructors as `new (props: unknown)`; they're
 // constructed with the VisualElement.
-const asFeature = (feature: new (node: VisualElement<never>) => Feature) =>
-  feature as unknown as FeatureClass;
+const asFeature = <T>(feature: new (node: VisualElement<T>) => Feature<T>) =>
+  feature as FeatureClass;
 
 let initialized = false;
 

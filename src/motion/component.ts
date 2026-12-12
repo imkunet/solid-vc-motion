@@ -18,10 +18,8 @@ import {
   SVGVisualElement,
   transformProps,
   type AnyResolvedKeyframe,
-  type HTMLRenderState,
   type MotionNodeOptions,
   type MotionValue,
-  type SVGRenderState,
   type VisualElement,
 } from "motion-dom";
 import {
@@ -57,7 +55,7 @@ import {
 } from "./layout";
 import { createPresenceState } from "./presence";
 import { isSVGComponent, isValidMotionProp } from "./utils";
-import { buildInitialRender, camelCaseStyle, makeVisualState, rawStyles } from "./visual-state";
+import { buildInitialRender, camelCaseStyle, makeLatestValues, rawStyles } from "./visual-state";
 
 export interface MotionComponentOptions {
   /** Forward motion props (`animate`, `layout`…) to the wrapped component too. */
@@ -155,17 +153,18 @@ export function createMotionComponent<C extends ValidComponent>(
     const initialProps = untrack(motionProps);
 
     const presenceState = presence ? createPresenceState(presence) : null;
-    const visualState = makeVisualState(
+    const latestValues = makeLatestValues(
       initialProps,
       parentContext,
       presenceState?.present ?? null,
       isSVG,
     );
 
-    let visualElement: VisualElement<Element> | undefined;
+    // Motion's instance type is invariant; the renderer is selected at runtime.
+    let visualElement: VisualElement<any> | undefined;
     if (!isServer) {
       const options = untrack(() => ({
-        visualState,
+        visualState: { latestValues },
         parent: parentContext.visualElement,
         props: initialProps,
         presenceContext: presenceState?.present ?? null,
@@ -174,20 +173,9 @@ export function createMotionComponent<C extends ValidComponent>(
         skipAnimations: config.skipAnimations,
         isSVG,
       }));
-      visualElement = (
-        isSVG
-          ? new SVGVisualElement(
-              options as typeof options & {
-                visualState: { renderState: SVGRenderState };
-              },
-            )
-          : new HTMLVisualElement(
-              options as typeof options & {
-                visualState: { renderState: HTMLRenderState };
-              },
-              { allowProjection: true },
-            )
-      ) as VisualElement<Element>;
+      visualElement = isSVG
+        ? new SVGVisualElement(options)
+        : new HTMLVisualElement(options, { allowProjection: true });
       // Every motion element joins the projection tree, so layout
       // animations below it can correct for its transforms.
       HTMLProjectionNode.create(visualElement, initialProps);
@@ -414,12 +402,7 @@ export function createMotionComponent<C extends ValidComponent>(
     };
     const elementProps = omit(props, (key) => typeof key !== "string" || !isForwarded(key));
 
-    const initialRender = buildInitialRender(
-      visualState.latestValues,
-      initialProps,
-      component,
-      isSVG,
-    );
+    const initialRender = buildInitialRender(latestValues, initialProps, component, isSVG);
     const style = () => ({
       ...rawStyles({
         style: styleProp(),

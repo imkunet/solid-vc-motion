@@ -43,6 +43,10 @@ function mount(view: () => any) {
 }
 
 const byId = (id: string) => document.querySelector<HTMLElement>(`[data-id=${id}]`)!;
+function transform(id: string) {
+  const { a, d, e, f } = new window.DOMMatrixReadOnly(byId(id).style.transform);
+  return { scaleX: a, scaleY: d, x: e, y: f };
+}
 /** Lets Solid flush, then the layout update microtask after it. */
 const commit = async () => {
   for (let i = 0; i < 4; i++) await Promise.resolve();
@@ -60,12 +64,12 @@ describe("layout animations", () => {
     const [wide, setWide] = createSignal(false);
     mount(() => <motion.div data-id="box" layout class={{ wide: wide() }} transition={slow} />);
     await commit();
-    expect(byId("box").style.transform).not.toMatch(/scale/);
+    expect(transform("box")).toMatchObject({ scaleX: 1, scaleY: 1 });
 
     setWide(true);
     await commit();
     // Projected back to its old width: 100 / 200.
-    expect(byId("box").style.transform).toMatch(/scale\(0\.5/);
+    expect(transform("box").scaleX).toBe(0.5);
   });
 
   test("children changes animate the layout node", async () => {
@@ -86,7 +90,7 @@ describe("layout animations", () => {
     await commit();
     setOpen(true);
     await commit();
-    expect(byId("box").style.transform).toMatch(/scale\(1, 0\.333/);
+    expect(transform("box")).toMatchObject({ scaleX: 1, scaleY: expect.closeTo(1 / 3) });
   });
 
   test("siblings moved by another node's update animate too", async () => {
@@ -108,7 +112,7 @@ describe("layout animations", () => {
     setTall(true);
     await commit();
     // Second moved down by 200px and starts where it was.
-    expect(byId("second").style.transform).toMatch(/translate3d\(0px, -200px/);
+    expect(transform("second")).toMatchObject({ x: 0, y: -200 });
   });
 
   test("layout nodes in other containers move with the page, without animating", async () => {
@@ -132,8 +136,8 @@ describe("layout animations", () => {
     await commit();
     setTall(true);
     await commit();
-    expect(byId("grow").style.transform).toMatch(/scale/);
-    expect(byId("elsewhere").style.transform).not.toMatch(/translate/);
+    expect(transform("grow").scaleY).toBeCloseTo(1 / 3);
+    expect(transform("elsewhere")).toMatchObject({ x: 0, y: 0 });
   });
 
   test("layoutDependency limits updates to changes of the dependency", async () => {
@@ -157,12 +161,12 @@ describe("layout animations", () => {
     await commit();
     setWide(true);
     await commit();
-    expect(byId("box").style.transform).not.toMatch(/scale/);
+    expect(transform("box")).toMatchObject({ scaleX: 1, scaleY: 1 });
 
     setWide(false);
     setDependency(1);
     await commit();
-    expect(byId("box").style.transform).toMatch(/scale\(2/);
+    expect(transform("box").scaleX).toBe(2);
   });
 
   test("LayoutGroup animates a reordered list", async () => {
@@ -183,8 +187,8 @@ describe("layout animations", () => {
     await commit();
     setItems(["b", "a"]);
     await commit();
-    expect(byId("a").style.transform).toMatch(/translate3d\(0px, -100px/);
-    expect(byId("b").style.transform).toMatch(/translate3d\(0px, 100px/);
+    expect(transform("a")).toMatchObject({ x: 0, y: -100 });
+    expect(transform("b")).toMatchObject({ x: 0, y: 100 });
   });
 
   test("a new layoutId element animates from the one it replaces", async () => {
@@ -208,7 +212,7 @@ describe("layout animations", () => {
     setSelected("b");
     await commit();
     expect(document.querySelector("[data-id=underline-a]")).toBeNull();
-    expect(byId("underline-b").style.transform).toMatch(/translate3d\(-100px, 0px/);
+    expect(transform("underline-b")).toMatchObject({ x: -100, y: 0 });
   });
 
   test("a layoutId element replaced deep inside AnimatePresence still hands over", async () => {
@@ -246,7 +250,7 @@ describe("layout animations", () => {
     flush();
     await commit();
     expect(document.querySelector("[data-id=underline-a]")).toBeNull();
-    expect(byId("underline-b").style.transform).toMatch(/translate3d\(-100px, 0px/);
+    expect(transform("underline-b")).toMatchObject({ x: -100, y: 0 });
   });
 
   test("a second removal in the same tick animates nodes moved in by the first", async () => {
@@ -283,7 +287,7 @@ describe("layout animations", () => {
     setShowB(false);
     flush();
     await commit();
-    expect(byId("moved").style.transform).toMatch(/translate3d\(0px, 100px/);
+    expect(transform("moved")).toMatchObject({ x: 0, y: 100 });
   });
 
   test('mode="popLayout" lets siblings move into an exiting element\'s space', async () => {
@@ -315,6 +319,6 @@ describe("layout animations", () => {
     setItems(["b"]);
     await commit();
     expect(byId("a").style.position).toBe("absolute");
-    expect(byId("b").style.transform).toMatch(/translate3d\(0px, 100px/);
+    expect(transform("b")).toMatchObject({ x: 0, y: 100 });
   });
 });

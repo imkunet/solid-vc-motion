@@ -22,11 +22,6 @@ import {
 } from "motion-dom";
 import type { MotionContextValue } from "../context";
 
-export interface VisualState<RenderState> {
-  latestValues: ResolvedValues;
-  renderState: RenderState;
-}
-
 const createHTMLRenderState = (): HTMLRenderState => ({
   style: {},
   transform: {},
@@ -43,7 +38,7 @@ const createSVGRenderState = (): SVGRenderState => ({
  * The values an element first renders with: motion values from `style`, then
  * `initial` (or `animate`, when the initial animation is blocked).
  */
-function makeLatestValues(
+export function makeLatestValues(
   props: MotionNodeOptions,
   context: MotionContextValue,
   presence: PresenceContextProps | null,
@@ -91,18 +86,6 @@ function makeLatestValues(
   }
 
   return values;
-}
-
-export function makeVisualState(
-  props: MotionNodeOptions,
-  context: MotionContextValue,
-  presence: PresenceContextProps | null,
-  isSVG: boolean,
-): VisualState<HTMLRenderState | SVGRenderState> {
-  return {
-    latestValues: makeLatestValues(props, context, presence, isSVG),
-    renderState: isSVG ? createSVGRenderState() : createHTMLRenderState(),
-  };
 }
 
 type StyleRecord = Record<string, string | number>;
